@@ -81,9 +81,12 @@ from pathlib import Path
 cfg = dict(re.findall(r"^(CONFIG_[\w+.-]+)=(.*)$", Path(".config").read_text(), re.M))
 root = Path(os.environ["GITHUB_WORKSPACE"])
 requested = {}
+private = {}
 for name in ("GENERAL.txt", "PRIVATE.txt"):
     for key, value in re.findall(r"^(CONFIG_[\w+.-]+)=(.*)$", (root / "Config" / name).read_text(), re.M):
         requested[key] = value
+        if name == "PRIVATE.txt":
+            private[key] = value
 for key, value in re.findall(r"^(CONFIG_[\w+.-]+)=(.*)$", os.environ.get("WRT_PACKAGE", "").replace(r"\n", "\n"), re.M):
     requested[key] = value
 required = [
@@ -100,6 +103,15 @@ for k in ("CONFIG_PACKAGE_cpufreq", "CONFIG_PACKAGE_luci-app-cpufreq"):
 missing = [k for k, v in requested.items() if k.startswith("CONFIG_PACKAGE_") and v == "y" and cfg.get(k) != "y"]
 for k in missing:
     print("::warning::Requested package not built in: " + k + " (" + cfg.get(k, "unset") + ")")
+    # Do not spend hours compiling a firmware already known to be missing
+    # the user's explicitly selected LuCI apps or primary service packages.
+    if k in private and (k.startswith("CONFIG_PACKAGE_luci-app-") or k in {
+        "CONFIG_PACKAGE_luci-proto-wireguard", "CONFIG_PACKAGE_node",
+        "CONFIG_PACKAGE_node-npm", "CONFIG_PACKAGE_openssh-server",
+        "CONFIG_PACKAGE_smartdns", "CONFIG_PACKAGE_vsftpd",
+        "CONFIG_PACKAGE_ua3f", "CONFIG_PACKAGE_ttyd", "CONFIG_PACKAGE_wireguard-tools"
+    }):
+        errors.append("Requested user application missing: " + k)
 if requested.get("CONFIG_NODEJS_22") == "y" and cfg.get("CONFIG_NODEJS_22") != "y":
     errors.append("Node.js 22 selection missing")
 for k in errors:
@@ -109,8 +121,37 @@ if errors:
     raise SystemExit(1)
 PY
     ;;
+manifest)
+    python3 - <<'PY'
+import os, re
+from pathlib import Path
+target = Path("bin/targets/mediatek/filogic")
+images = list(target.glob("*supergateway_s20p*sysupgrade.bin"))
+if not images:
+    raise SystemExit("S20P sysupgrade image missing")
+manifests = list(target.glob("*supergateway_s20p*.manifest"))
+if not manifests:
+    raise SystemExit("S20P device manifest missing")
+for manifest in manifests:
+    packages = set(re.findall(r"^(\S+)\s+-\s+", manifest.read_text(), re.M))
+    if not packages:
+        raise SystemExit("Unrecognized package manifest: " + str(manifest))
+    required = {"kmod-mediatek_hnat"}
+    forbidden = {"cpufreq", "luci-app-cpufreq"}
+    if os.environ["WRT_CONFIG"] == "S20P-WIFI-YES":
+        required.add("kmod-mt7915e")
+    else:
+        forbidden.update({"kmod-mt7915e", "kmod-mt_wifi", "kmod-mt7986-firmware",
+                          "mt7986-wo-firmware", "wpad-openssl"})
+    missing = sorted(required - packages)
+    unexpected = sorted(forbidden & packages)
+    if missing or unexpected:
+        raise SystemExit("S20P manifest mismatch: missing=%s unexpected=%s" % (missing, unexpected))
+    print("S20P image and package manifest verified: " + manifest.name)
+PY
+    ;;
 *)
-    echo "Usage: $0 prepare|settings|validate" >&2
+    echo "Usage: $0 prepare|settings|validate|manifest" >&2
     exit 2
     ;;
 esac
