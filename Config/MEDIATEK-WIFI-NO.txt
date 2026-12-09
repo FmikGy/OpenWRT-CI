@@ -4,6 +4,7 @@ CONFIG_TARGET_mediatek_filogic=y
 #设备列表
 CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_supergateway_s20l=y
 CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_supergateway_s20m=y
+# Super Gateway S20P (MediaTek MT7986A)
 CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_supergateway_s20p=y
 CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_zyxel_ex5700-telenor=y
 #WIFI驱动
