@@ -204,17 +204,17 @@ jobs:
             set -o pipefail
             make defconfig -j$(nproc) 2>&1 | tee "$GITHUB_WORKSPACE/s20p-defconfig.log"
             python3 - <<'PY' >> "$GITHUB_WORKSPACE/s20p-defconfig.log"
-from pathlib import Path
-import os, re
-log = (Path(os.environ["GITHUB_WORKSPACE"]) / "s20p-defconfig.log").read_text()
-p = Path("tmp/.config-package.in")
-if p.exists():
-    lines = p.read_text().splitlines()
-    for n in sorted({int(x) for x in re.findall(r"tmp/\.config-package\.in:(\d+):error", log)}):
-        print("\n--- generated Kconfig context at line %d ---" % n)
-        for i in range(max(0, n - 4), min(len(lines), n + 8)):
-            print("%6d %s" % (i + 1, lines[i]))
-PY
+          from pathlib import Path
+          import os, re
+          log = (Path(os.environ["GITHUB_WORKSPACE"]) / "s20p-defconfig.log").read_text()
+          p = Path("tmp/.config-package.in")
+          if p.exists():
+              lines = p.read_text().splitlines()
+              for n in sorted({int(x) for x in re.findall(r"tmp/\.config-package\.in:(\d+):error", log)}):
+                  print("\n--- generated Kconfig context at line %d ---" % n)
+                  for i in range(max(0, n - 4), min(len(lines), n + 8)):
+                      print("%6d %s" % (i + 1, lines[i]))
+          PY
             bash "$GITHUB_WORKSPACE/Scripts/S20P.sh" validate
             if grep -q 'recursive dependency detected' "$GITHUB_WORKSPACE/s20p-defconfig.log"; then
               echo "::error::Unresolved Kconfig dependency cycle; inspect configuration artifact"
