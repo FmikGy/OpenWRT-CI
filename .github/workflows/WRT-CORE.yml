@@ -148,8 +148,18 @@ jobs:
             ./wrt/staging_dir/host*
             ./wrt/staging_dir/tool*
 
+      - name: Restore S20P Toolchain Cache
+        id: s20p-toolchain-restore
+        if: ${{ !inputs.WRT_TEST && startsWith(inputs.WRT_CONFIG, 'S20P-') && steps.cache-restore.outputs.cache-matched-key == '' }}
+        uses: actions/cache/restore@main
+        with:
+          key: bootstrap-${{env.WRT_CACHE_KEY}}
+          path: |
+            ./wrt/staging_dir/host*
+            ./wrt/staging_dir/tool*
+
       - name: Prepare Restored Build Cache
-        if: ${{ !inputs.WRT_TEST && steps.cache-restore.outputs.cache-matched-key != '' }}
+        if: ${{ !inputs.WRT_TEST && (steps.cache-restore.outputs.cache-matched-key != '' || steps.s20p-toolchain-restore.outputs.cache-hit == 'true') }}
         run: |
           find "./wrt/staging_dir" -type d -name "stamp" -not -path "*target*" | while read -r DIR; do
             find "$DIR" -type f -exec touch {} +
@@ -172,6 +182,11 @@ jobs:
           $GITHUB_WORKSPACE/Scripts/Packages.sh
           $GITHUB_WORKSPACE/Scripts/Handles.sh
 
+          if [[ "$WRT_CONFIG" == S20P-* ]]; then
+            cd "$GITHUB_WORKSPACE/wrt"
+            bash "$GITHUB_WORKSPACE/Scripts/S20P.sh" prepare
+          fi
+
       - name: Custom Settings
         run: |
           cd ./wrt/
@@ -184,7 +199,30 @@ jobs:
 
           $GITHUB_WORKSPACE/Scripts/Settings.sh
 
-          make defconfig -j$(nproc) && make clean -j$(nproc)
+          if [[ "$WRT_CONFIG" == S20P-* ]]; then
+            bash "$GITHUB_WORKSPACE/Scripts/S20P.sh" settings
+            set -o pipefail
+            make defconfig -j$(nproc) 2>&1 | tee "$GITHUB_WORKSPACE/s20p-defconfig.log"
+            bash "$GITHUB_WORKSPACE/Scripts/S20P.sh" validate
+            if grep -q 'recursive dependency detected' "$GITHUB_WORKSPACE/s20p-defconfig.log"; then
+              echo "::error::Unresolved Kconfig dependency cycle; inspect configuration artifact"
+              exit 1
+            fi
+            make clean -j$(nproc)
+          else
+            make defconfig -j$(nproc) && make clean -j$(nproc)
+          fi
+
+      - name: Save S20P Configuration Diagnostics
+        if: ${{ always() && startsWith(inputs.WRT_CONFIG, 'S20P-') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{inputs.WRT_CONFIG}}-configuration
+          path: |
+            ./wrt/.config
+            ./s20p-defconfig.log
+          include-hidden-files: true
+          if-no-files-found: warn
 
       - name: Download Packages
         if: ${{ !inputs.WRT_TEST }}
@@ -192,6 +230,22 @@ jobs:
           cd ./wrt/
 
           make download -j$(nproc)
+
+      - name: Build S20P Toolchain
+        if: ${{ !inputs.WRT_TEST && startsWith(inputs.WRT_CONFIG, 'S20P-') && steps.cache-restore.outputs.cache-hit != 'true' && steps.s20p-toolchain-restore.outputs.cache-hit != 'true' }}
+        run: |
+          cd ./wrt/
+          make tools/install -j$(nproc)
+          make toolchain/install -j$(nproc)
+
+      - name: Save S20P Toolchain Cache
+        if: ${{ !inputs.WRT_TEST && startsWith(inputs.WRT_CONFIG, 'S20P-') && steps.cache-restore.outputs.cache-hit != 'true' && steps.s20p-toolchain-restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@main
+        with:
+          key: bootstrap-${{env.WRT_CACHE_KEY}}
+          path: |
+            ./wrt/staging_dir/host*
+            ./wrt/staging_dir/tool*
 
       - name: Compile Firmware
         if: ${{ !inputs.WRT_TEST }}

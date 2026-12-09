@@ -41,8 +41,8 @@ S20P 配置文件只选择 MediaTek Filogic 平台上的 `supergateway_s20p` 设
 
 设备配置文件：
 
-- `Config/S20P-WIFI-YES.txt)：S20P Wi-Fi 版本
-- `Config/S20P-WIFI-NO.txt)：S20P 无 Wi-Fi 版本
+- `Config/S20P-WIFI-YES.txt`：S20P Wi-Fi 版本
+- `Config/S20P-WIFI-NO.txt`：S20P 无 Wi-Fi 版本
 
 ## 编译
 
@@ -62,6 +62,8 @@ S20P 配置文件只选择 MediaTek Filogic 平台上的 `supergateway_s20p` 设
 - 一次运行分别编译 S20P Wi-Fi 和无 Wi-Fi 两个配置。
 
 两个设备都复用同一套 `GENERAL.txt` 和 `Scripts`；平台所需的设备选择及硬件驱动差异放在各自设备配置文件中。
+
+S20P 专用兼容处理位于 `Scripts/S20P.sh`：修正已知 Kconfig 自依赖和 Mihomo 重复互斥关系、设置 WPA2-PSK、应用 OpenSSH 登录策略，并检查 defconfig 中的关键驱动和软件包。Actions 保留配置诊断 artifact，工具链缓存与完整固件缓存分别保存。CPUFreq 继续禁用。
 
 ## 目录说明
 
