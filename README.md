@@ -4,10 +4,10 @@
 
 ## 支持设备
 
-| 设备 | SoC / 平台 | 编译入口 | 上游源码分支 |
+| 设备 | SoC / 平台 | 编译入口 | 上游源码（分支） |
 |---|---|---|---|
-| Link NN6000 V2 | Qualcomm IPQ60XX | `QCA-ALL` | `main` |
-| Super Gateway S20P | MediaTek MT7986A / Filogic | `MTK-ALL` | `owrt` |
+| Link NN6000 V2 | Qualcomm IPQ60XX | `QCA-ALL` | `VIKINGYFY/immortalwrt`（`main`） |
+| Super Gateway S20P | MediaTek MT7986A / Filogic | `MTK-ALL` | `padavanonly/immortalwrt-mt798x-6.6`（`openwrt-24.10-6.6`） |
 
 ## 共用设置（保持 NN6000 V2 原样）
 
@@ -37,7 +37,7 @@ S20P 配置文件只选择 MediaTek Filogic 平台上的 `supergateway_s20p` 设
 - Target：`mediatek`
 - Subtarget：`filogic`
 - DTS：`mt7986a-supergateway-s20p`
-- 上游源码：`VIKINGYFY/immortalwrt`，分支 `owrt`
+- 上游源码：`padavanonly/immortalwrt-mt798x-6.6`，分支 `openwrt-24.10-6.6`
 
 设备配置文件：
 
@@ -72,4 +72,5 @@ S20P 配置文件只选择 MediaTek Filogic 平台上的 `supergateway_s20p` 设
 ## 上游项目
 
 - OpenWRT-CI：https://github.com/VIKINGYFY/OpenWRT-CI
-- ImmortalWrt：https://github.com/VIKINGYFY/immortalwrt
+- NN6000 V2 上游源码：https://github.com/VIKINGYFY/immortalwrt
+- S20P 上游源码：https://github.com/padavanonly/immortalwrt-mt798x-6.6
