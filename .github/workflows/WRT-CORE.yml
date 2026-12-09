@@ -108,11 +108,7 @@ jobs:
             echo "WRT_SUBTARGET=$WRT_SUBTARGET"
             echo "WRT_CACHE_TARGET=$WRT_CACHE_TARGET"
             echo "WRT_CACHE_PREFIX=$WRT_CACHE_PREFIX"
-            if [[ "$WRT_CONFIG" == *"WIFI-NO"* ]]; then
-              echo "WRT_WIFI=wifi-no"
-            else
-              echo "WRT_WIFI=wifi-yes"
-            fi
+            echo "WRT_WIFI=wifi-yes"
             echo "WRT_KVER=none"
             echo "WRT_LIST=none"
           } >> "$GITHUB_ENV"
