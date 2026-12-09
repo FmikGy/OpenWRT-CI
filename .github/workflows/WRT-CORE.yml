@@ -205,8 +205,8 @@ jobs:
             make defconfig -j$(nproc) 2>&1 | tee "$GITHUB_WORKSPACE/s20p-defconfig.log"
             python3 - <<'PY' >> "$GITHUB_WORKSPACE/s20p-defconfig.log"
 from pathlib import Path
-import re
-log = Path("s20p-defconfig.log").read_text()
+import os, re
+log = (Path(os.environ["GITHUB_WORKSPACE"]) / "s20p-defconfig.log").read_text()
 p = Path("tmp/.config-package.in")
 if p.exists():
     lines = p.read_text().splitlines()

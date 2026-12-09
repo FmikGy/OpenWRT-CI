@@ -44,7 +44,8 @@ perl -c scripts/package-metadata.pl
 # Keep QModem userspace, LuCI applications, and generic USB modem drivers.
 if [ -d package/QModem/driver/nss ]; then
     rm -rf package/QModem/driver/nss
-fi    ;;
+fi
+    ;;
 settings)
     # Map legacy NN6000 package names to Padavanonly 24.10 equivalents
     # without changing GENERAL.txt or PRIVATE.txt.
@@ -100,6 +101,11 @@ required = [
     "CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_supergateway_s20p",
     "CONFIG_PACKAGE_kmod-mediatek_hnat",
     "CONFIG_PACKAGE_kmod-ipt-nat",
+    "CONFIG_PACKAGE_autocore-arm",
+    "CONFIG_PACKAGE_kmod-usb3",
+    "CONFIG_PACKAGE_kmod-ovpn-dco-v2",
+    "CONFIG_PACKAGE_iptables-mod-fullconenat",
+    "CONFIG_PACKAGE_kmod-ipt-fullconenat",
     "CONFIG_PACKAGE_luci",
     "CONFIG_PACKAGE_luci-theme-aurora",
 ]
