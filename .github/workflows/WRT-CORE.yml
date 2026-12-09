@@ -191,6 +191,17 @@ jobs:
         run: |
           cd ./wrt/
 
+          # Start S20P from the upstream MT7986 AX6000 baseline before
+          # applying the S20P device fragment and shared/private packages.
+          if [[ "$WRT_CONFIG" == S20P-* ]]; then
+            test -f defconfig/mt7986-ax6000.config || {
+              echo "::error::Missing upstream defconfig/mt7986-ax6000.config"
+              exit 1
+            }
+            cp -f defconfig/mt7986-ax6000.config .config
+            echo "Loaded upstream MT7986 AX6000 base defconfig"
+          fi
+
           if [[ "${WRT_CONFIG,,}" == *"test"* ]]; then
             cat $GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt >> .config
           else
