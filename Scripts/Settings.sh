@@ -19,10 +19,14 @@ if [ -f "$WIFI_SH" ]; then
 	#修改WIFI密码
 	sed -i "s/BASE_WORD='.*'/BASE_WORD='$WRT_WORD'/g" $WIFI_SH
 elif [ -f "$WIFI_UC" ]; then
-	#修改WIFI名称
-	sed -i "s/ssid='.*'/ssid='$WRT_SSID'/g" $WIFI_UC
-	#修改WIFI密码
-	sed -i "s/key='.*'/key='$WRT_WORD'/g" $WIFI_UC
+	if grep -q "ssid: defaults?" "$WIFI_UC"; then
+		#适配新版ucode无线配置（MediaTek owrt分支），保持与NN6000 V2相同的SSID和密码
+		sed -i "s|ssid: defaults?.*|ssid: '$WRT_SSID',|; s|key: defaults?.*|key: '$WRT_WORD',|" "$WIFI_UC"
+	else
+		#兼容原有无线配置格式（NN6000 V2）
+		sed -i "s/ssid='.*'/ssid='$WRT_SSID'/g" "$WIFI_UC"
+		sed -i "s/key='.*'/key='$WRT_WORD'/g" "$WIFI_UC"
+	fi
 fi
 
 CFG_FILE="./package/base-files/files/bin/config_generate"
