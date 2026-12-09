@@ -1,0 +1,4 @@
+# S20P 设备配置：沿用 NN6000 V2 的通用插件和系统设置
+CONFIG_TARGET_mediatek=y
+CONFIG_TARGET_mediatek_filogic=y
+CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_supergateway_s20p=y
