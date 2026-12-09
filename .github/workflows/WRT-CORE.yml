@@ -199,7 +199,23 @@ jobs:
               exit 1
             }
             cp -f defconfig/mt7986-ax6000.config .config
-            echo "Loaded upstream MT7986 AX6000 base defconfig"
+            # The upstream AX6000 profile enables six other router models.
+            # Keep its package/kernel baseline, but build only the requested S20P.
+            python3 - <<'PY'
+from pathlib import Path
+p = Path(".config")
+lines = p.read_text().splitlines()
+disabled = []
+for i, line in enumerate(lines):
+    prefix = "CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_"
+    if line.startswith(prefix) and line.endswith("=y") and "DEVICE_supergateway_s20p=" not in line:
+        symbol = line.split("=", 1)[0]
+        lines[i] = "# " + symbol + " is not set"
+        disabled.append(symbol)
+p.write_text("\n".join(lines) + "\n")
+print("Disabled non-S20P upstream device profiles: " + str(len(disabled)))
+PY
+            echo "Loaded upstream MT7986 AX6000 base defconfig (S20P-only target)"
           fi
 
           if [[ "${WRT_CONFIG,,}" == *"test"* ]]; then
