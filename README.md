@@ -1,83 +1,73 @@
 # OpenWRT-CI
 
-本仓库基于 [VIKINGYFY/OpenWRT-CI](https://github.com/VIKINGYFY/OpenWRT-CI) 修改，使用 VIKINGYFY 的 ImmortalWrt 源码编译 Qualcomm 和 MediaTek 平台固件。
+本仓库以 Link NN6000 V2 的现有 ImmortalWrt 固件配置为基础，新增 Super Gateway S20P 设备支持。新增 S20P 不另建插件体系，不改变原有通用插件和系统设置。
 
-## 已支持设备
+## 支持设备
 
-| 平台 | 设备 | Target / Subtarget | 编译入口 | ImmortalWrt 分支 |
-|---|---|---|---|---|
-| Qualcomm | Link NN6000 V2 | `qualcommax / ipq60xx` | `QCA-ALL` | `main` |
-| MediaTek | Super Gateway S20P | `mediatek / filogic` | `MTK-ALL` | `owrt` |
+| 设备 | SoC / 平台 | 编译入口 | 上游源码分支 |
+|---|---|---|---|
+| Link NN6000 V2 | Qualcomm IPQ60XX | `QCA-ALL` | `main` |
+| Super Gateway S20P | MediaTek MT7986A / Filogic | `MTK-ALL` | `owrt` |
 
-## Super Gateway S20P
+## 共用设置（保持 NN6000 V2 原样）
 
-S20P 已加入 MediaTek Filogic 设备配置，并由 `MTK-ALL` 工作流编译。
+NN6000 V2 和新增的 S20P 共用仓库原有的配置与脚本：
 
-- SoC：MediaTek MT7986A
-- Target：`mediatek`
-- Subtarget：`filogic`
-- Device ID：`supergateway_s20p`
-- DTS：`mt7986a-supergateway-s20p`
-- 上游源码：`VIKINGYFY/immortalwrt`，分支 `owrt`
+- `Config/GENERAL.txt`：通用插件、内核模块及系统组件配置
+- `Scripts/Packages.sh`：原有第三方插件和主题下载
+- `Scripts/Settings.sh`：默认主题、LAN IP、主机名、Wi-Fi 名称和密码、LuCI 语言及 SSH 设置
+- `Scripts/Handles.sh`：原有插件资源预置和兼容性修复
 
-设备选择分别位于：
-
-- `Config/MEDIATEK-WIFI-YES.txt)：包含 S20P 的 Wi-Fi 驱动及固件包
-- `Config/MEDIATEK-WIFI-NO.txt)：包含 S20P，并通过设备包覆盖移除 Wi-Fi 驱动及固件包
-
-运行一次 `MTK-ALL` 会分别处理上述两套配置，并为两个配置生成独立 Release。
-
-## 固件配置
-
-### QCA-ALL（Link NN6000 V2）
+默认设置保持不变：
 
 - LAN：`192.168.1.1`
 - 主机名：`Openwrt`
 - Wi-Fi 名称：`Openwrt`
 - Wi-Fi 密码：`12345678`
-- 上游分支：`main`
+- 主题：Aurora
+- LuCI：简体中文
+- SSH：OpenSSH
 
-### MTK-ALL（MediaTek Filogic / S20P）
+S20P 配置文件只选择 MediaTek Filogic 平台上的 `supergateway_s20p` 设备，并按需移除该设备的 Wi-Fi 驱动；不会选择其他 MediaTek 设备，也不会引入另一套默认插件或系统设置。
 
-- LAN：`192.168.10.1`
-- 主机名：`OWRT`
-- Wi-Fi 名称：`OWRT`
-- Wi-Fi 密码：`12345678`
-- 上游分支：`owrt`
+## S20P 设备配置
 
-两套固件使用 Aurora 主题、简体中文 LuCI、OpenSSH（禁用 Dropbear），并包含 OpenClash、SmartDNS、Docker、DiskMan、Samba、UPnP、DDNS、WireGuard、FTP、Node.js 22、CPUFreq、uHTTPd、ttyd、iperf3、htop，以及常用 USB 存储和 USB 网络驱动。QCA 固件保留 Qualcomm NSS 硬件加速。
+- Device ID：`supergateway_s20p`
+- SoC：MediaTek MT7986A
+- Target：`mediatek`
+- Subtarget：`filogic`
+- DTS：`mt7986a-supergateway-s20p`
+- 上游源码：`VIKINGYFY/immortalwrt`，分支 `owrt`
+
+设备配置文件：
+
+- `Config/S20P-WIFI-YES.txt)：S20P Wi-Fi 版本
+- `Config/S20P-WIFI-NO.txt)：S20P 无 Wi-Fi 版本
 
 ## 编译
 
-在 GitHub 仓库的 **Actions** 页面手动运行对应工作流。工作流选择的仓库分支为 `main`；上游 ImmortalWrt 分支由工作流配置决定。
-
-### 编译 S20P
-
-进入 **Actions → MTK-ALL → Run workflow**：
-
-```text
-PACKAGE: 留空
-TEST: false
-```
-
-- 正式编译：`TEST=false`
-- 仅生成并检查 .config：`TEST=true`
-- 一次运行会编译 `MEDIATEK-WIFI-YES` 和 `MEDIATEK-WIFI-NO` 两套配置。
-
-### 编译 Link NN6000 V2
+### Link NN6000 V2
 
 进入 **Actions → QCA-ALL → Run workflow**：
 
-```text
-PACKAGE: 留空
-TEST: false
-```
+- `TEST=false`：正式编译
+- `TEST=true`：只生成配置文件
+
+### Super Gateway S20P
+
+进入 **Actions → MTK-ALL → Run workflow**：
+
+- `TEST=false`：正式编译
+- `TEST=true`：只生成配置文件
+- 一次运行分别编译 S20P Wi-Fi 和无 Wi-Fi 两个配置。
+
+两个设备都复用同一套 `GENERAL.txt` 和 `Scripts`；平台所需的设备选择及硬件驱动差异放在各自设备配置文件中。
 
 ## 目录说明
 
 - `.github/workflows`：CI 工作流
-- `Config`：设备及插件配置
-- `Scripts`：自定义脚本
+- `Config`：设备及通用插件配置
+- `Scripts`：插件下载、系统设置及兼容性处理
 
 ## 上游项目
 
