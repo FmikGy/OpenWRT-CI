@@ -35,8 +35,8 @@ jobs:
       fail-fast: false
       matrix:
         CONFIG: [S20P-WIFI-YES, S20P-WIFI-NO]
-        SOURCE: [VIKINGYFY/immortalwrt]
-        BRANCH: [owrt]
+        SOURCE: [padavanonly/immortalwrt-mt798x-6.6]
+        BRANCH: [openwrt-24.10-6.6]
 
     #复用 NN6000 V2 的公共编译核心、插件和系统设置
     uses: ./.github/workflows/WRT-CORE.yml
