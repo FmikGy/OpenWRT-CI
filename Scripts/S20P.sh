@@ -5,54 +5,61 @@ set -euo pipefail
 
 case "$1" in
 prepare)
-    # Correct only redundant Kconfig self-edges and the duplicate mutual
-    # exclusion for the two Mihomo variants. Keep package runtime conflicts.
+    # Remove invalid self-dependency edges from the generated Kconfig and
+    # avoid mutual Kconfig constraints between packages that provide the
+    # same virtual capability (for example mihomo-alpha/meta).
     python3 - <<'PY'
 from pathlib import Path
 p = Path("scripts/package-metadata.pl")
 s = p.read_text()
-anchor = '\t\tmy $m = $dep->{$depend};\n\t\t$res .= "\\t\\t$m $depend\\n";'
-fixed = r'''
-		my $m = $dep->{$depend};
-		# A package selecting itself is a no-op; a pure positive OR
-		# dependency containing itself is tautological when selected.
-		my $self = "PACKAGE_$pkgname";
-		next if $m eq 'select' && $depend =~ /^\Q$self\E(?:\s+if\s+.*)?$/;
-		if ($m eq 'depends on') {
-			my $expr = $depend;
-			$expr =~ s/^\((.*)\)$/$1/;
-			my @terms = split /\s*\|\|\s*/, $expr;
-			next if @terms && !grep(!/^PACKAGE_[\w+.-]+$/, @terms) && grep($_ eq $self, @terms);
-		}
-		$res .= "\t\t$m $depend\n";'''.strip('\n')
-assert s.count(anchor) == 1, "Unexpected package-metadata dependency generator"
-s = s.replace(anchor, fixed)
-anchor = '\t\tnext unless $package{$depend};\n\t\t$res .= "\\t\\tdepends on m || (PACKAGE_$depend != y)\\n";'
-fixed = r'''
-		next unless $package{$depend};
-		# Keep alpha -> meta exclusion, but not its duplicate reverse
-		# edge: Kconfig treats the two negative edges as a cycle.
-		next if $pkgname eq 'mihomo-meta' && $depend eq 'mihomo-alpha'
-			&& grep { $_ eq 'mihomo-meta' } @{$package{$depend}->{conflicts} || []};
-		$res .= "\t\tdepends on m || (PACKAGE_$depend != y)\n";'''.strip('\n')
-assert s.count(anchor) == 1, "Unexpected package-metadata conflict generator"
-p.write_text(s.replace(anchor, fixed))
-PY
-    perl -c scripts/package-metadata.pl
-    # OpenSSH package defaults to disabling password authentication.
-    # Put our existing policy first in its installed main config, without
-    # enabling empty passwords.
-    python3 - <<'PY'
-from pathlib import Path
-p = Path("feeds/packages/net/openssh/Makefile")
-s = p.read_text()
-anchor = "\tsed -i 's,#PasswordAuthentication yes,PasswordAuthentication no,g' $(1)/etc/ssh/sshd_config"
-assert s.count(anchor) == 1, "OpenSSH install recipe changed"
-s = s.replace(anchor, anchor + "\n\tsed -i -e '1iPermitRootLogin yes' -e '1iPasswordAuthentication yes' $(1)/etc/ssh/sshd_config")
+anchor = "\tforeach my $depend (sort keys %$dep) {\n\t\tmy $m = $dep->{$depend};\n\t\t$res .= \"\\t\\t$m $depend\\n\";"
+replacement = "\tforeach my $depend (sort keys %$dep) {\n\t\tmy $m = $dep->{$depend};\n\t\tmy $self = \"PACKAGE_$pkgname\";\n\t\tnext if $depend =~ /(?:^|[^A-Za-z0-9_])\\Q$self\\E(?:$|[^A-Za-z0-9_])/;\n\t\t$res .= \"\\t\\t$m $depend\\n\";"
+assert s.count(anchor) == 1, "Kconfig dependency output anchor changed"
+s = s.replace(anchor, replacement)
+start = s.index("sub mconf_conflicts {")
+end = s.index("\nsub print_package_config_category", start)
+replacement = """sub mconf_conflicts {
+\tmy $pkgname = shift;
+\tmy $depends = shift;
+\tmy $res = "";
+\tmy $pkg = $package{$pkgname};
+\tmy %provides = map { $_ => 1 } @{$pkg->{provides} || []};
+
+\tforeach my $depend (@$depends) {
+\t\tnext unless $package{$depend};
+\t\tmy $other = $package{$depend};
+\t\tmy $shared_provider = grep { $provides{$_} } @{$other->{provides} || []};
+\t\tnext if $shared_provider;
+\t\tnext if $depend eq $pkgname;
+\t\t$res .= "\\t\\tdepends on m || (PACKAGE_$depend != y)\\n";
+\t}
+\treturn $res;
+}
+"""
+s = substr($s, 0, $start) . replacement . substr($s, $end)
 p.write_text(s)
 PY
-    ;;
+perl -c scripts/package-metadata.pl
+# QCA NSS modules are Qualcomm-only and are not part of the MTK S20P platform.
+# Keep QModem userspace, LuCI applications, and generic USB modem drivers.
+if [ -d package/QModem/driver/nss ]; then
+    rm -rf package/QModem/driver/nss
+fi    ;;
 settings)
+    # Map legacy NN6000 package names to Padavanonly 24.10 equivalents
+    # without changing GENERAL.txt or PRIVATE.txt.
+    sed -i \
+        -e '/^CONFIG_PACKAGE_autocore=y$/d' \
+        -e '/^CONFIG_PACKAGE_kmod-usb-xhci=y$/d' \
+        -e '/^CONFIG_PACKAGE_kmod-ovpn-backports=y$/d' \
+        -e '/^CONFIG_PACKAGE_fullconenat-sonic=y$/d' .config
+    cat >> .config <<'EOF'
+CONFIG_PACKAGE_autocore-arm=y
+CONFIG_PACKAGE_kmod-usb3=y
+CONFIG_PACKAGE_kmod-ovpn-dco-v2=y
+CONFIG_PACKAGE_iptables-mod-fullconenat=y
+CONFIG_PACKAGE_kmod-ipt-fullconenat=y
+EOF
     if [[ "$WRT_CONFIG" == S20P-WIFI-YES ]]; then
         # This upstream uses the UCI-generating ucode template, not a
         # legacy set-wireless.sh script. Set all three fields together.
@@ -100,7 +107,16 @@ errors = [k + " expected=y actual=" + cfg.get(k, "unset") for k in required if c
 for k in ("CONFIG_PACKAGE_cpufreq", "CONFIG_PACKAGE_luci-app-cpufreq"):
     if cfg.get(k) in ("y", "m"):
         errors.append(k + " unexpectedly enabled")
-missing = [k for k, v in requested.items() if k.startswith("CONFIG_PACKAGE_") and v == "y" and cfg.get(k) != "y"]
+aliases = {
+    "CONFIG_PACKAGE_autocore": ["CONFIG_PACKAGE_autocore-arm"],
+    "CONFIG_PACKAGE_kmod-usb-xhci": ["CONFIG_PACKAGE_kmod-usb3"],
+    "CONFIG_PACKAGE_kmod-ovpn-backports": ["CONFIG_PACKAGE_kmod-ovpn-dco-v2"],
+    "CONFIG_PACKAGE_fullconenat-sonic": ["CONFIG_PACKAGE_iptables-mod-fullconenat", "CONFIG_PACKAGE_kmod-ipt-fullconenat"],
+}
+missing = [k for k, v in requested.items() if k.startswith("CONFIG_PACKAGE_") and v == "y" and cfg.get(k) != "y" and not all(cfg.get(a) == "y" for a in aliases.get(k, []))]
+for k, v in requested.items():
+    if k in aliases and v == "y" and all(cfg.get(a) == "y" for a in aliases[k]):
+        print("S20P package alias satisfied: " + k + " -> " + ", ".join(aliases[k]))
 for k in missing:
     print("::warning::Requested package not built in: " + k + " (" + cfg.get(k, "unset") + ")")
     # Do not spend hours compiling a firmware already known to be missing
@@ -139,7 +155,7 @@ for manifest in manifests:
     required = {"kmod-mediatek_hnat"}
     forbidden = {"cpufreq", "luci-app-cpufreq"}
     if os.environ["WRT_CONFIG"] == "S20P-WIFI-YES":
-        required.add("kmod-mt7915e")
+        required.update({"kmod-mt7915e", "kmod-mt7986-firmware", "mt7986-wo-firmware", "wpad-openssl"})
     else:
         forbidden.update({"kmod-mt7915e", "kmod-mt_wifi", "kmod-mt7986-firmware",
                           "mt7986-wo-firmware", "wpad-openssl"})
