@@ -36,7 +36,7 @@ replacement = """sub mconf_conflicts {
 \treturn $res;
 }
 """
-s = substr($s, 0, $start) . replacement . substr($s, $end)
+s = s[:start] + replacement + s[end:]
 p.write_text(s)
 PY
 perl -c scripts/package-metadata.pl
