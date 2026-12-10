@@ -29,7 +29,7 @@ replacement = """sub mconf_conflicts {
 \t\tnext unless $package{$depend};
 \t\tmy $other = $package{$depend};
 \t\tmy $shared_provider = grep { $provides{$_} } @{$other->{provides} || []};
-\t\tnext if $shared_provider;
+\t\tnext if $shared_provider && $pkgname gt $depend;
 \t\tnext if $depend eq $pkgname;
 \t\t$res .= "\\t\\tdepends on m || (PACKAGE_$depend != y)\\n";
 \t}
